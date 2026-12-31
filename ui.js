@@ -4,13 +4,14 @@ import { DATA, STATUS, ROLES, SIZES, addDays, answered, monthly, decideBy, daysT
 import { SYSTEMS } from './connectors.js';
 import { KINDS } from './catalog.js';
 import { setUp } from './guard.js';
+import * as move from './motion.js';
 import { parseCSV, guessColumns, findTools, EXAMPLE } from './importer.js';
 
 export const $ = i => document.getElementById(i);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let shift = 0; export const skipTo = n => { shift = n; }; // Only the preview moves the date.
 export const today = () => { const d = new Date(); d.setDate(d.getDate() + shift); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-let sayT; export const say = t => { $('say').textContent = t; clearTimeout(sayT); sayT = setTimeout(() => $('say').textContent = '', 4500); };
+let sayT; export const say = t => { $('say').textContent = t; move.toast($('say')); clearTimeout(sayT); sayT = setTimeout(() => $('say').textContent = '', 4500); };
 
 const PIC = { chat: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', pen: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', code: '<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>', pic: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 17l5-5 4 4 3-3 6 5"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 17v.1"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/>', show: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>', star: '<path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>', search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', plug: '<path d="M9 3v6M15 3v6M6 9h12v3a6 6 0 0 1-12 0zM12 18v3"/>', warn: '<path d="M12 3l10 18H2zM12 10v5M12 18v.1"/>', letter: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>', out: '<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>', file: '<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>', eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' };
 const M = '#83e6d4', P = '#ffc3a8', B = '#cfe0ff';
@@ -90,7 +91,7 @@ const views = {
     if (!boss()) return views.tools();
     const L = todo(C(), now()), n = totals(C());
     const first = !C().tools.length && !L.length;
-    return hero(first ? `Welcome, ${esc(S.me.name.split(' ')[0])}` : L.length ? `${many(L.length, 'thing')} ${L.length === 1 ? 'needs' : 'need'} you` : 'You’re all caught up', first ? 'Start by finding the AI tools your team already uses.' : L.length ? 'Most pressing first.' : 'New requests, renewals and checks will show up here.', first ? '' : `<div class="stats"><a href="#tools"><b>${n.tools}</b><span>AI ${n.tools === 1 ? 'tool' : 'tools'}</span></a><a href="#tools-open"><b>${n.unanswered}</b><span>without an answer</span></a><a href="#money"><b>${round(n.monthly)}</b><span>a month${n.unpriced ? `, ${n.unpriced} not priced` : ''}</span></a><a href="#money"><b>${n.spare.reduce((s, x) => s + x.seats, 0)}</b><span>paid seats with no name</span></a></div>`)
+    return hero(first ? `Welcome, ${esc(S.me.name.split(' ')[0])}` : L.length ? `${many(L.length, 'thing')} ${L.length === 1 ? 'needs' : 'need'} you` : 'You’re all caught up', first ? 'Start by finding the AI tools your team already uses.' : L.length ? 'Most pressing first.' : 'New requests, renewals and checks will show up here.', first ? '' : `<div class="sig${L.length ? '' : ' ok'}" aria-hidden="true"><i></i><i></i><i></i></div><div class="stats"><a href="#tools"><b>${n.tools}</b><span>AI ${n.tools === 1 ? 'tool' : 'tools'}</span></a><a href="#tools-open"><b>${n.unanswered}</b><span>without an answer</span></a><a href="#money"><b>${round(n.monthly)}</b><span>a month${n.unpriced ? `, ${n.unpriced} not priced` : ''}</span></a><a href="#money"><b>${n.spare.reduce((s, x) => s + x.seats, 0)}</b><span>paid seats with no name</span></a></div>`)
       + body(first ? `<ul class="todo">${[['file', M, 'Find the tools you already pay for', 'Use a card statement or a list of sign-ins. It takes about a minute.', 'find', 'Find tools'], ['star', P, 'Or add one yourself', 'Type in a tool you know about.', 'add', 'Add a tool'], ['person', B, 'Add your team', 'So you can see who uses what, and they can look up answers.', 'people', 'Add people']].map(([p, c, h, s, to, l]) => `<li>${pic(p, c)}<div><b>${h}</b><small>${s}</small></div><a class="go" href="#${to}">${l}</a></li>`).join('')}</ul>`
         : `<ul class="todo">${L.map((i, k) => { const [p, h, s, to, l, d] = TODO[i.kind](i); return `<li style="--i:${k}">${p}<div><b>${h}</b><small${d && d < now() ? ' class="late"' : ''}>${s}</small></div><a class="go" href="#${to}">${l}</a></li>`; }).join('')}</ul>`);
   },
@@ -260,7 +261,7 @@ function reader() {
     <div class="acts">${r.list.length ? '<button type="button" class="go" data-save>Save these to look at</button>' : ''}<button type="button" class="${r.list.length ? 'link' : 'go'}" data-other>Choose a different file</button></div>
     <details style="margin-top:20px"${r.list.length ? '' : ' open'}><summary style="cursor:pointer;font-weight:700;padding:8px 0">Not right? Check the columns</summary><div class="two" style="margin-top:12px">${sel}</div></details></div>`;
 }
-const readText = (name, text) => { const rows = parseCSV(text); if (rows.length < 2) return say('That file looks empty. Save it as a CSV and try again.'); const g = guessColumns(rows); U.file = { name, rows, ...g, found: findTools(rows, g) }; redraw('reader', reader()); };
+const readText = (name, text) => { const rows = parseCSV(text); if (rows.length < 2) return say('That file looks empty. Save it as a CSV and try again.'); const g = guessColumns(rows); U.file = { name, rows, ...g, found: findTools(rows, g) }; redraw('reader', reader()); move.scan($('reader')); };
 const readFile = async f => { if (!f) return; if (f.size > 2e7) return say('That file is over 20 MB. Try a shorter date range.'); if (/\.(xlsx?|pdf)$/i.test(f.name)) return say('Save it as a CSV file first, then choose that one.'); readText(f.name.slice(0, 80), await f.text()); };
 const redraw = (id, html) => { const a = document.activeElement?.id; $(id).innerHTML = html; if (a && a !== document.activeElement?.id) $(a)?.focus({ preventScroll: true }); };
 
@@ -271,12 +272,13 @@ const NAV = () => boss() ? [['home', 'To do', todo(C(), now()).length], ['tools'
 export function draw(fresh) {
   const [v, i] = route(), at = { tool: 'tools', add: 'tools', edit: 'tools', answer: 'tools', checks: 'more', emails: 'more', plan: 'more', data: 'more', safety: 'more', report: 'more', owner: 'more', account: '', ask: boss() ? 'mine' : 'tools', person: 'people', home: boss() ? 'home' : 'tools' }[v] ?? v, a = document.activeElement?.id;
   document.title = `${BRAND}: ${C().name}`;
-  const P$ = api.preview;
+  const P$ = api.preview, was = move.before();
   $('app').innerHTML = `${P$ ? `<div class="note pad"><div class="in"><label>Made-up company. See it as <select id="as">${P$.people(S).map(p => `<option value="${p.id}"${p.id === S.me.id ? ' selected' : ''}>${esc(p.name)}, ${low(ROLES[p.role])}</option>`).join('')}</select></label><span><button type="button" class="link" data-skip>Next week</button><button type="button" class="link" data-reset>Start over</button></span></div></div>` : ''}
     <header class="dark pad"><div class="in"><a class="logo" href="#home"><i class="lamp lit"></i>${BRAND}</a><div class="who"><b><a href="#account">${esc(S.me.name)}</a></b>${esc(C().name)}${P$ ? '' : ' · <button type="button" class="link" style="min-height:0;font-weight:500" data-out>Sign out</button>'}</div></div></header>
     <nav class="dark pad" aria-label="Pages"><div class="in">${NAV().map(([k, l, n]) => `<a href="#${k}"${k === at ? ' aria-current="page"' : ''}>${l}${n ? `<span class="n">${n}</span>` : ''}</a>`).join('')}</div></nav>
     ${locked(C(), now()) && boss() ? `<div class="warnbar pad"><div class="in">Changes are paused because the plan has ended. ${admin() ? '<a href="#plan">See the plan</a>' : 'Ask your admin.'}</div></div>` : ''}<main class="${fresh ? 'enter' : ''}">${views[v](i)}</main>`;
   preview(); if (fresh) { scrollTo(0, 0); $('h')?.focus({ preventScroll: true }); document.querySelector('nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); } else if (a) $(a)?.focus({ preventScroll: true });
+  move.after(was, fresh, v);
 }
 let busy = false;
 async function run(f, el) {
@@ -284,14 +286,14 @@ async function run(f, el) {
   try { return await f(); } catch (e) { if (e.signedOut) return location.reload(); const form = el?.matches?.('form') ? el : null; form?.querySelector('.err')?.remove(); if (form) { form.insertAdjacentHTML('afterbegin', `<p class="err" role="alert" tabindex="-1">${esc(e.message)}</p>`); form.querySelector('.err').focus(); } else say(e.message); }
   finally { busy = false; if (b?.isConnected) b.disabled = false; }
 }
-const send = async (a, done, to) => { const s = await api.act({ ...a }); S = s; if (to != null && '#' + to !== location.hash) location.hash = to; else draw(); if (done) say(done); return s.result; };
+const send = async (a, done, to, row) => { const s = await api.act({ ...a }); S = s; if (row) await move.leave(row, a.type !== 'skipFind'); if (to != null && '#' + to !== location.hash) location.hash = to; else draw(); if (done) say(done); return s.result; };
 const copy = async (text, el) => { try { await navigator.clipboard.writeText(text); say('Copied'); } catch { if (el) getSelection().selectAllChildren(el); say(el ? 'Selected. Copy it from here.' : 'Your browser didn’t allow copying.'); } };
 const DONE = { iUse: 'Saved', setUser: 'Saved', keep: 'Checked. It stays as it is.', plan: 'Plan saved', renewed: 'Next renewal date set', takeFind: 'Added to your tools', skipFind: 'Skipped', unskipFind: 'It’s back', withdraw: 'Request taken back', removeTool: 'Removed', staying: 'Saved', left: 'All done', doneAlert: 'Marked as dealt with', inviteAll: 'Invitations are on their way' };
 const told2 = r => r.fresh || r.warned ? `Found ${[r.fresh && many(r.fresh, 'new tool'), r.warned && many(r.warned, 'warning')].filter(Boolean).join(' and ')}` : 'Checked. Nothing new.';
 
 const FORMS = {
   addTool: f => send({ type: 'addTool', ...f }).then(id => { location.hash = 'tool-' + id; say('Tool added'); }), editTool: (f, i) => send({ type: 'editTool', toolId: i, ...f }, 'Saved', 'tool-' + i),
-  answer: (f, i, d) => send({ type: 'answer', toolId: i, status: f.status, ok: d.getAll('ok'), why: f.why, months: +f.months }, 'Posted. Everyone can see it now.', 'tool-' + i),
+  answer: (f, i, d) => send({ type: 'answer', toolId: i, status: f.status, ok: d.getAll('ok'), why: f.why, months: +f.months }, 'Posted. Everyone can see it now.', 'tool-' + i).then(() => move.answered(f.status)),
   ask: (f, i, d) => send({ type: 'ask', name: f.name, use: f.use, size: f.size, data: d.getAll('data') }, 'Request sent', 'mine').then(() => { U.q = ''; }), flag: (f, i) => send({ type: 'flag', toolId: i, why: f.why }, 'Thanks. An approver will check it.'),
   setUser: (f, i) => send({ type: 'setUser', toolId: i, personId: f.personId, on: true }, 'Saved'), handover: (f, i) => send({ type: 'editTool', toolId: i, ownerId: f.ownerId }, 'Saved'),
   addPerson: f => send({ type: 'addPerson', ...f, role: f.role || null }).then(id => { location.hash = 'person-' + id; say('Added'); }), editPerson: (f, i) => send({ type: 'editPerson', personId: i, ...f, role: f.role || null }, 'Saved'),
@@ -307,12 +309,12 @@ const FORMS = {
 };
 
 export async function start(theApi, state) {
-  api = theApi; S = state ?? await api.state(); draw(true);
+  api = theApi; S = state ?? await api.state(); await move.intro(); draw(true);
   addEventListener('hashchange', () => { if (S) { U.owner = U.code = null; if (route()[0] !== 'tools') U.q = route()[0] === 'ask' ? U.q : ''; draw(true); } });
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.act) { const a = JSON.parse(d.act); if (d.sure && b.textContent !== 'Yes, remove it') { say(d.sure); b.textContent = 'Yes, remove it'; return; } run(() => send(a, DONE[a.type], d.to), b); }
-    else if (d.filter) { U.filter = d.filter; if (route()[1]) history.replaceState(null, '', '#tools'); draw(); } else if (d.put) { U.put = U.put === d.put ? '' : d.put; draw(); }
+    if (d.act) { const a = JSON.parse(d.act); if (d.sure && b.textContent !== 'Yes, remove it') { say(d.sure); b.textContent = 'Yes, remove it'; return; } run(() => send(a, DONE[a.type], d.to, ['takeFind', 'skipFind', 'unskipFind'].includes(a.type) || (a.type === 'setUser' && !a.on) ? b.closest('li') : null), b); }
+    else if (d.filter) { U.filter = d.filter; if (route()[1]) history.replaceState(null, '', '#tools'); draw(); move.rows($('list')); } else if (d.put) { U.put = U.put === d.put ? '' : d.put; draw(); move.rows($('list')); }
     else if ('example' in d) readText('Example card statement', EXAMPLE); else if ('other' in d) { U.file = null; redraw('reader', reader()); }
     else if ('save' in d) run(async () => { const f = U.file; const r = await send({ type: 'addFinds', from: f.name, list: f.found.list.map(({ name, kind, site, sure, seen, monthly, people, last }) => ({ name, kind, site, sure, seen, monthly, people, last })) }); U.file = null; draw(true); say(r.added ? `${many(r.added, 'new tool')} to look at` : 'You’ve seen all of these before. Their details are up to date.'); }, b);
     else if (d.copy) copy($(d.copy).textContent, $(d.copy));
