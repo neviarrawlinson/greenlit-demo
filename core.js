@@ -32,6 +32,8 @@ export const toInvite = (c, today) => c.people.filter(p => p.role && !p.login &&
 export const manages = p => !!p && ['admin', 'approver'].includes(p.role) && p.state !== 'left';
 
 const text = (v, max, name, need) => { if (v != null && typeof v !== 'string') refuse(`${name} should be text.`); v = (v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim(); if (need && !v) refuse(`${name} is missing.`); if (v.length > max) refuse(`${name} is too long. Keep it under ${max} characters.`); return v; };
+/** A name that goes into emails. It can't carry a web address, so nobody can use our invitations to send people to a bad site. */
+const title = (v, max, name) => { v = text(v, max, name, true); if (/:\/\/|www\.|[<>]/i.test(v)) refuse(`${name} can’t have a web address in it.`); return v; };
 const oneOf = (v, list, name) => list.includes(v) ? v : refuse(`Pick ${name}.`);
 const num = (v, max, name, whole) => { if (v === '' || v == null) return null; const n = typeof v === 'string' ? Number(v.replace(/[$,\s]/g, '')) : v; if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > max || (whole && !Number.isInteger(n))) refuse(`${name} should be a ${whole ? 'whole ' : ''}number, zero or more.`); return Math.round(n * 100) / 100; };
 export const isDate = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(Date.parse(v)) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
@@ -42,7 +44,7 @@ const kinds = v => Array.isArray(v) && v.every(k => Object.hasOwn(DATA, k)) ? Ob
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const nameFrom = e => e.split('@')[0].split(/[._-]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ') || e;
 
-export const newCompany = (name, me) => ({ name: text(name, 80, 'Company name', true), people: [{ team: '', ...me, role: 'admin', state: 'active' }], tools: [], requests: [], finds: [] });
+export const newCompany = (name, me) => ({ name: title(name, 80, 'Company name'), people: [{ team: '', ...me, role: 'admin', state: 'active' }], tools: [], requests: [], finds: [] });
 const newTool = (id, x) => ({ id, name: '', kind: 'Other', site: '', status: 'new', ok: [], why: '', ownerId: null, decidedOn: null, decidedBy: null, checkOn: null, cost: null, period: 'month', seats: null, renewsOn: null, noticeDays: null, plan: null, users: [], flag: null, ...x });
 
 const MANAGER = new Set(['addTool', 'editTool', 'removeTool', 'answer', 'keep', 'open', 'addFinds', 'takeFind', 'skipFind', 'unskipFind', 'plan', 'renewed', 'setUser', 'doneAlert']);
@@ -172,7 +174,7 @@ export function act(company, meId, a, { today, now, id }) {
       const role = 'role' in a ? (a.role ? oneOf(a.role, Object.keys(ROLES), 'a role') : null) : p.role;
       if (p.role === 'admin' && role !== 'admin' && !c.people.some(x => x !== p && x.role === 'admin' && x.login && x.state === 'active')) refuse('Someone has to be the admin. Make another person an admin first.');
       if (role && !e) refuse('They need an email address to sign in.');
-      const before = p.role; Object.assign(p, { name: 'name' in a ? text(a.name, 80, 'Name', true) : p.name, email: e, team: 'team' in a ? text(a.team, 60, 'Team') : p.team, role });
+      const before = p.role; Object.assign(p, { name: 'name' in a ? title(a.name, 80, 'Name') : p.name, email: e, team: 'team' in a ? text(a.team, 60, 'Team') : p.team, role });
       if (!role) p.invited = null;
       if (!p.name) refuse('Name is missing.');
       if (type === 'addPerson') { c.people.push(p); say(`added ${p.name}${role ? ` as ${ROLES[role]}` : ''}`); } else say(before !== role ? `changed ${p.name}’s access to ${role ? ROLES[role] : 'no sign-in'}` : `updated ${p.name}`);
@@ -197,7 +199,7 @@ export function act(company, meId, a, { today, now, id }) {
       say(`finished the steps for ${p.name}. Their sign-in is off`); break;
     }
     case 'removePerson': { const p = person(); if (p.login || p === me) refuse(`${p.name} can sign in. Use “They’re leaving” so nothing is missed.`); if (leaverTasks(c, p).length) refuse(`${p.name} still has tools. Take those away first.`); if (c.requests.some(r => r.byId === p.id)) refuse(`${p.name} has past requests, so they stay on record.`); c.people = c.people.filter(x => x !== p); say(`removed ${p.name} from the list`); break; }
-    case 'editCompany': { c.name = text(a.name, 80, 'Company name', true); say(`renamed the company to ${c.name}`); break; }
+    case 'editCompany': { c.name = title(a.name, 80, 'Company name'); say(`renamed the company to ${c.name}`); break; }
   }
   return { company: c, log, result };
 }

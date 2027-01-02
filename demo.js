@@ -30,6 +30,7 @@ const api = {
   guardOn: async c => { if (!/^\d{6}$/.test(String(c).replace(/\s/g, ''))) throw new Error('Type any six digits. The demo doesn’t check them.'); Object.assign(my(), { on: true, spare: 10 }); return { codes: Array.from({ length: 10 }, code12) }; },
   guardOff: async () => { my().on = false; }, guardReset: async i => { mine[i].on = false; },
   linkWay: async k => { my().ways.push(k); return show(); }, dropWay: async k => { my().ways = my().ways.filter(x => x !== k); return show(); },
+  feedback: async () => {},
   connect: async k => { open(); put(system(data.company, { type: 'connected', system: k, by: by() }, ctx())); return done(look(k)); },
   check: async k => { open(); return done(look(k)); },
   disconnect: async k => { put(system(data.company, { type: 'disconnected', system: k, by: by() }, ctx())); return done(null); },
